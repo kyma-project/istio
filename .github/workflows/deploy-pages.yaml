@@ -30,9 +30,15 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Clone Kyma project
-        shell: bash
-        run: |-
-          git clone https://github.com/kyma-project/kyma
+        # KNOWN GAP (accepted risk): no ref is pinned, so this always checks out the
+        # latest revision of kyma-project/kyma's default branch (main). This is intentional
+        # - the published docs site must track the newest upstream content - so the repo
+        # contents (and the package-lock.json consumed by 'npm ci' below) are not pinned
+        # to a commit SHA and can change between runs.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: kyma-project/kyma
+          path: kyma
       - name: Copy external content (documentation of modules)
         shell: bash
         run: |-
@@ -49,7 +55,8 @@ jobs:
       - name: Install dependencies
         run: |-
           cd kyma
-          npm install
+          # Installs dependencies using the package-lock.json from the checked-out kyma repo.
+          npm ci
       - name: Build with VitePress
         shell: bash
         run: |-

@@ -164,7 +164,9 @@ GOTESTSUM ?= $(LOCALBIN)/gotestsum
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.7.1
 CONTROLLER_TOOLS_VERSION ?= v0.19.0
-ENVTEST_VERSION ?= latest
+# Pinned to the controller-runtime version in go.mod so the tool and library stay in lockstep.
+ENVTEST_VERSION ?= v0.25.2
+GOTESTSUM_VERSION ?= v1.13.0
 #ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
 ENVTEST_K8S_VERSION ?= $(shell go list -m -f "{{ .Version }}" k8s.io/api | awk -F'[v.]' '{printf "1.%d", $$3}')
 
@@ -180,7 +182,7 @@ $(CONTROLLER_GEN): $(LOCALBIN)
 
 .PHONY: gotestsum
 gotestsum:
-	$(call go-install-tool,$(GOTESTSUM),gotest.tools/gotestsum,latest)  
+	$(call go-install-tool,$(GOTESTSUM),gotest.tools/gotestsum,$(GOTESTSUM_VERSION))
 
 .PHONY: setup-envtest
 setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
@@ -278,9 +280,21 @@ create-provisioning-info:
 	  | kubectl apply -f -
 
 ########## Docs generation ###########
+# SHA256 checksums for crd-ref-docs archives, from the upstream checksums.txt:
+#   https://github.com/elastic/crd-ref-docs/releases/download/v$(CRD_REF_DOCS_VERSION)/checksums.txt
+# Update CRD_REF_DOCS_VERSION and these values together when bumping.
+CRD_REF_DOCS_VERSION := 0.3.0
+CRD_REF_DOCS_SHA256_Linux_x86_64 := 1ea5cfc51cacd52bff3a3b50d65b33ce4bf61352f0e9766237f689acd6d195aa
+CRD_REF_DOCS_SHA256_Linux_arm64 := b5944fdb924925c905ae71863cf1c8b1a855e55346c7faed5aa5c022c382f9a2
+CRD_REF_DOCS_SHA256_Darwin_x86_64 := 60a61b9b75147d8b4625b6c52bc7f67556b953f390a95c1bfd594fa711058ae9
+CRD_REF_DOCS_SHA256_Darwin_arm64 := 96da8c26d9b503819a5ebbcd24a17bd7ca80364a75107f69c81cab46f1f16392
+CRD_REF_DOCS_SHA256 := $(CRD_REF_DOCS_SHA256_$(OS_TYPE)_$(OS_ARCH))
+
 bin/crd-ref-docs:
 	mkdir -p bin
-	curl -Lo bin/crd-ref-docs.tar.gz "https://github.com/elastic/crd-ref-docs/releases/download/v0.2.0/crd-ref-docs_0.2.0_${OS_TYPE}_${OS_ARCH}.tar.gz"
+	$(if $(CRD_REF_DOCS_SHA256),,$(error No crd-ref-docs SHA256 pinned for $(OS_TYPE)_$(OS_ARCH)))
+	curl -Lo bin/crd-ref-docs.tar.gz "https://github.com/elastic/crd-ref-docs/releases/download/v$(CRD_REF_DOCS_VERSION)/crd-ref-docs_$(CRD_REF_DOCS_VERSION)_${OS_TYPE}_${OS_ARCH}.tar.gz"
+	echo "$(CRD_REF_DOCS_SHA256)  bin/crd-ref-docs.tar.gz" | shasum -a 256 --check
 	mkdir -p bin/crd-ref-docs-x
 	tar -xzf bin/crd-ref-docs.tar.gz -C bin/crd-ref-docs-x
 	rm bin/crd-ref-docs.tar.gz

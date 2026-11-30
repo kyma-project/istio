@@ -1,9 +1,16 @@
 OS_ARCH ?= $(shell uname | awk '{print tolower($0)}')
 KYMA_DOMAIN ?= $(shell kubectl config view -o json | jq '.clusters[0].cluster.server' | sed -e "s/https:\/\/api.//" -e 's/"//g')
 
+# Pinned to a commit SHA (not the mutable main branch) so the content is stable.
+# Update HELLO_PROTO_SHA256 if HELLO_PROTO_REF changes:
+#   curl -sSL https://github.com/kyma-project/networking-dev-tools/raw/<ref>/grpcbin/pkg/hello/hello.proto | shasum -a 256
+HELLO_PROTO_REF := c9700cb78ad545906fae515c8b47c6ed1b0616fc
+HELLO_PROTO_SHA256 := 421b9f788cbf361465d5f3eea4809f11ed89d6869c7dbadf8af5b2083286b75f
+
 hello.proto:
 	@echo "Downloading proto definition for grpcbin"
-	curl -sSL https://github.com/kyma-project/networking-dev-tools/raw/main/grpcbin/pkg/hello/hello.proto -o hello.proto
+	curl -sSL https://github.com/kyma-project/networking-dev-tools/raw/$(HELLO_PROTO_REF)/grpcbin/pkg/hello/hello.proto -o hello.proto
+	echo "$(HELLO_PROTO_SHA256)  hello.proto" | shasum -a 256 --check
 
 deploy-helm:
 	helm dependency update load-testing

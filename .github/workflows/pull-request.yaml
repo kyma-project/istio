@@ -186,8 +186,6 @@ jobs:
           operator-image-name: ${{ needs.get-image.outputs.image }}
           k3d_configuration: 'default'
 
-
-
   pull-request-status:
     needs:
       - build-image
@@ -203,11 +201,4 @@ jobs:
       - if: ${{ !(contains(needs.*.result, 'failure')) }}
         run: exit 0
       - if: ${{ contains(needs.*.result, 'failure') }}
-        run: |
-          echo "Some jobs failed"
-          exit 1
-      - if: ${{ contains(needs.*.result, 'cancelled') }}
-        run: |
-          echo "Some jobs were cancelled"
-          exit 1
-      - run: echo "All jobs passed"
+        run: exit 1

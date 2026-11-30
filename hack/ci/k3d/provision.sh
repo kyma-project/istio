@@ -31,6 +31,21 @@ echo "  Use KWOK: ${USE_KWOK}"
 echo "  KWOK version: ${KWOK_VERSION}"
 echo "  Kwok nodes: ${KWOK_NODES}"
 
+# Downloads a manifest and verifies its SHA256 against an expected value.
+# On success the verified local copy is at "${manifest_tmp_dir}/<basename>".
+# Must be called as its own statement (not inside $(...)) so that a checksum
+# mismatch aborts the script under 'set -e'.
+# Usage: verified_manifest <url> <expected_sha256>
+manifest_tmp_dir="$(mktemp -d)"
+trap 'rm -rf "${manifest_tmp_dir}"' EXIT
+verified_manifest() {
+    local url="$1"
+    local expected="$2"
+    local out="${manifest_tmp_dir}/$(basename "${url}")"
+    curl -fsSL "${url}" -o "${out}"
+    echo "${expected}  ${out}" | shasum -a 256 --check --quiet
+}
+
 # Function to provision cluster with Calico
 provision_calico_cluster() {
     if [ "${AGENTS}" -gt 0 ]; then
@@ -52,9 +67,13 @@ provision_calico_cluster() {
         --image "${K3S_IMAGE}"
 
     echo "Installing Calico ${CALICO_VERSION}..."
-    kubectl create -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/operator-crds.yaml"
-    kubectl create -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/tigera-operator.yaml"
-    kubectl create -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/custom-resources.yaml"
+    local calico_base="https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests"
+    verified_manifest "${calico_base}/operator-crds.yaml" "${CALICO_CHECKSUM_OPERATOR_CRDS}"
+    kubectl create -f "${manifest_tmp_dir}/operator-crds.yaml"
+    verified_manifest "${calico_base}/tigera-operator.yaml" "${CALICO_CHECKSUM_TIGERA_OPERATOR}"
+    kubectl create -f "${manifest_tmp_dir}/tigera-operator.yaml"
+    verified_manifest "${calico_base}/custom-resources.yaml" "${CALICO_CHECKSUM_CUSTOM_RESOURCES}"
+    kubectl create -f "${manifest_tmp_dir}/custom-resources.yaml"
 
     kubectl rollout status -n kube-system deployment coredns
     kubectl patch installation default --type=merge -p '{"spec":{"cni":{"binDir":"/var/lib/rancher/k3s/data/cni", "confDir":"/var/lib/rancher/k3s/agent/etc/cni/net.d"}}}'
@@ -78,8 +97,11 @@ setup_kwok() {
     echo "Installing KWOK"
     # KWOK repository
     KWOK_REPO=kubernetes-sigs/kwok
-    kubectl apply -f "https://github.com/${KWOK_REPO}/releases/download/${KWOK_VERSION}/kwok.yaml"
-    kubectl apply -f "https://github.com/${KWOK_REPO}/releases/download/${KWOK_VERSION}/stage-fast.yaml"
+    local kwok_base="https://github.com/${KWOK_REPO}/releases/download/${KWOK_VERSION}"
+    verified_manifest "${kwok_base}/kwok.yaml" "${KWOK_CHECKSUM_KWOK}"
+    kubectl apply -f "${manifest_tmp_dir}/kwok.yaml"
+    verified_manifest "${kwok_base}/stage-fast.yaml" "${KWOK_CHECKSUM_STAGE_FAST}"
+    kubectl apply -f "${manifest_tmp_dir}/stage-fast.yaml"
     kubectl apply -f "hack/manifests/chaos/job-pod-running.yaml"
 
     if [[ "${KWOK_NODES}" -gt 0 ]]; then

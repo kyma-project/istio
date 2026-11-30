@@ -164,7 +164,9 @@ GOTESTSUM ?= $(LOCALBIN)/gotestsum
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.7.1
 CONTROLLER_TOOLS_VERSION ?= v0.19.0
-ENVTEST_VERSION ?= latest
+# Pinned to the controller-runtime version in go.mod so the tool and library stay in lockstep.
+ENVTEST_VERSION ?= v0.25.2
+GOTESTSUM_VERSION ?= v1.13.0
 #ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
 ENVTEST_K8S_VERSION ?= $(shell go list -m -f "{{ .Version }}" k8s.io/api | awk -F'[v.]' '{printf "1.%d", $$3}')
 
@@ -180,7 +182,7 @@ $(CONTROLLER_GEN): $(LOCALBIN)
 
 .PHONY: gotestsum
 gotestsum:
-	$(call go-install-tool,$(GOTESTSUM),gotest.tools/gotestsum,latest)  
+	$(call go-install-tool,$(GOTESTSUM),gotest.tools/gotestsum,$(GOTESTSUM_VERSION))
 
 .PHONY: setup-envtest
 setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
@@ -278,9 +280,20 @@ create-provisioning-info:
 	  | kubectl apply -f -
 
 ########## Docs generation ###########
+# SHA256 checksums for crd-ref-docs v0.2.0 archives, computed from the
+# release assets at https://github.com/elastic/crd-ref-docs/releases/tag/v0.2.0
+# (upstream publishes no checksums file). Update these when bumping the version.
+CRD_REF_DOCS_SHA256_Linux_x86_64 := 1ff7e2d3d549787801b4b2a3fb641acd426b05968d6743c54333268eabcdcc6b
+CRD_REF_DOCS_SHA256_Linux_arm64 := e94986c8741dc983f19c4aee40281aad18e08b628eb17128e0314bf1879e4262
+CRD_REF_DOCS_SHA256_Darwin_x86_64 := 5267378c06fa39efcc3f72eeb97c15a8be95d991afb1f6cb262a04b6f7bd93f2
+CRD_REF_DOCS_SHA256_Darwin_arm64 := d627441fd82bd0c3d23c4912884dc33ea8accb3fa24d411cdaccfb4e2dca9055
+CRD_REF_DOCS_SHA256 := $(CRD_REF_DOCS_SHA256_$(OS_TYPE)_$(OS_ARCH))
+
 bin/crd-ref-docs:
 	mkdir -p bin
+	$(if $(CRD_REF_DOCS_SHA256),,$(error No crd-ref-docs SHA256 pinned for $(OS_TYPE)_$(OS_ARCH)))
 	curl -Lo bin/crd-ref-docs.tar.gz "https://github.com/elastic/crd-ref-docs/releases/download/v0.2.0/crd-ref-docs_0.2.0_${OS_TYPE}_${OS_ARCH}.tar.gz"
+	echo "$(CRD_REF_DOCS_SHA256)  bin/crd-ref-docs.tar.gz" | shasum -a 256 --check
 	mkdir -p bin/crd-ref-docs-x
 	tar -xzf bin/crd-ref-docs.tar.gz -C bin/crd-ref-docs-x
 	rm bin/crd-ref-docs.tar.gz

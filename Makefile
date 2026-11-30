@@ -280,19 +280,20 @@ create-provisioning-info:
 	  | kubectl apply -f -
 
 ########## Docs generation ###########
-# SHA256 checksums for crd-ref-docs v0.2.0 archives, computed from the
-# release assets at https://github.com/elastic/crd-ref-docs/releases/tag/v0.2.0
-# (upstream publishes no checksums file). Update these when bumping the version.
-CRD_REF_DOCS_SHA256_Linux_x86_64 := 1ff7e2d3d549787801b4b2a3fb641acd426b05968d6743c54333268eabcdcc6b
-CRD_REF_DOCS_SHA256_Linux_arm64 := e94986c8741dc983f19c4aee40281aad18e08b628eb17128e0314bf1879e4262
-CRD_REF_DOCS_SHA256_Darwin_x86_64 := 5267378c06fa39efcc3f72eeb97c15a8be95d991afb1f6cb262a04b6f7bd93f2
-CRD_REF_DOCS_SHA256_Darwin_arm64 := d627441fd82bd0c3d23c4912884dc33ea8accb3fa24d411cdaccfb4e2dca9055
+# SHA256 checksums for crd-ref-docs archives, from the upstream checksums.txt:
+#   https://github.com/elastic/crd-ref-docs/releases/download/v$(CRD_REF_DOCS_VERSION)/checksums.txt
+# Update CRD_REF_DOCS_VERSION and these values together when bumping.
+CRD_REF_DOCS_VERSION := 0.3.0
+CRD_REF_DOCS_SHA256_Linux_x86_64 := 1ea5cfc51cacd52bff3a3b50d65b33ce4bf61352f0e9766237f689acd6d195aa
+CRD_REF_DOCS_SHA256_Linux_arm64 := b5944fdb924925c905ae71863cf1c8b1a855e55346c7faed5aa5c022c382f9a2
+CRD_REF_DOCS_SHA256_Darwin_x86_64 := 60a61b9b75147d8b4625b6c52bc7f67556b953f390a95c1bfd594fa711058ae9
+CRD_REF_DOCS_SHA256_Darwin_arm64 := 96da8c26d9b503819a5ebbcd24a17bd7ca80364a75107f69c81cab46f1f16392
 CRD_REF_DOCS_SHA256 := $(CRD_REF_DOCS_SHA256_$(OS_TYPE)_$(OS_ARCH))
 
 bin/crd-ref-docs:
 	mkdir -p bin
 	$(if $(CRD_REF_DOCS_SHA256),,$(error No crd-ref-docs SHA256 pinned for $(OS_TYPE)_$(OS_ARCH)))
-	curl -Lo bin/crd-ref-docs.tar.gz "https://github.com/elastic/crd-ref-docs/releases/download/v0.2.0/crd-ref-docs_0.2.0_${OS_TYPE}_${OS_ARCH}.tar.gz"
+	curl -Lo bin/crd-ref-docs.tar.gz "https://github.com/elastic/crd-ref-docs/releases/download/v$(CRD_REF_DOCS_VERSION)/crd-ref-docs_$(CRD_REF_DOCS_VERSION)_${OS_TYPE}_${OS_ARCH}.tar.gz"
 	echo "$(CRD_REF_DOCS_SHA256)  bin/crd-ref-docs.tar.gz" | shasum -a 256 --check
 	mkdir -p bin/crd-ref-docs-x
 	tar -xzf bin/crd-ref-docs.tar.gz -C bin/crd-ref-docs-x

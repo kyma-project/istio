@@ -16,28 +16,10 @@ jobs:
       uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
       with:
         workload_identity_provider: "projects/557726257426/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+        service_account: "gha-istio@sap-se-cx-kyma-goat.iam.gserviceaccount.com"
     - run: gcloud auth print-access-token >/dev/null && echo "federation OK"
-    - name: debug - reproduce the action's ADC call path
-      run: |
-        echo "=== A: raw bearer token, NO quota project (my earlier probe) ==="
-        TOKEN=$(gcloud auth print-access-token)
-        curl -s -o /dev/null -w "A versions.access http=%{http_code}\n" \
-          -H "Authorization: Bearer ${TOKEN}" \
-          "https://secretmanager.googleapis.com/v1/projects/sap-se-cx-kyma-goat/secrets/TEST_TOKEN/versions/latest:access"
-        echo "=== B: same, WITH x-goog-user-project (what client libs send under direct WIF) ==="
-        curl -s -w "\nB http=%{http_code}\n" \
-          -H "Authorization: Bearer ${TOKEN}" \
-          -H "x-goog-user-project: sap-se-cx-kyma-goat" \
-          "https://secretmanager.googleapis.com/v1/projects/sap-se-cx-kyma-goat/secrets/TEST_TOKEN/versions/latest:access" \
-          | grep -iE 'http=|message|status|PERMISSION|serviceusage' || true
-        echo "=== C: gcloud secrets (uses ADC + quota project, like the action) ==="
-        gcloud secrets versions access latest --secret=TEST_TOKEN \
-          --project=sap-se-cx-kyma-goat >/dev/null 2>c_err.txt \
-          && echo "C gcloud access OK" || { echo "C gcloud access FAILED:"; cat c_err.txt; }
     - id: secret
       uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3
-      env:
-        ACTIONS_STEP_DEBUG: "true"
       with:
         secrets: |-
           test-token:sap-se-cx-kyma-goat/TEST_TOKEN

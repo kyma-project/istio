@@ -293,12 +293,21 @@ jobs:
           - "dnsproxying-e2e-test"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_GH_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_GH_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 #v3
+        with:
+          secrets: |-
+            gardener-token:sap-se-cx-kyma-goat/GARDENER_TOKEN
       - uses: ./.github/actions/e2e-test-gardener
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           manager_image: ${{ needs.get-image.outputs.image }}
-          gardener_secret: ${{ secrets.GARDENER_TOKEN }}
+          gardener_secret: ${{ steps.secrets.outputs.gardener-token }}
           gardener_project_name: ${{ vars.GARDENER_PROJECT_NAME }}
           gardener_configuration: aws-ipv4
           test_ip_family: ipv4
@@ -322,12 +331,21 @@ jobs:
           - "dnsproxying-e2e-test"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_GH_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_GH_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 #v3
+        with:
+          secrets: |-
+            gardener-token:sap-se-cx-kyma-goat/GARDENER_TOKEN
       - uses: ./.github/actions/e2e-test-gardener
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           manager_image: ${{ needs.get-image.outputs.image }}
-          gardener_secret: ${{ secrets.GARDENER_TOKEN }}
+          gardener_secret: ${{ steps.secrets.outputs.gardener-token }}
           gardener_project_name: ${{ vars.GARDENER_PROJECT_NAME }}
           gardener_configuration: gcp-ipv4
           test_ip_family: ipv4
@@ -430,6 +448,15 @@ jobs:
     if: always()
     needs: [ check-prerequisites, publish-release, upload-release-report, notify-sbom ]
     steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_GH_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_GH_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 #v3
+        with:
+          secrets: |-
+            slack-release-webhook:sap-se-cx-kyma-goat/SLACK_RELEASE_WEBHOOK
       - name: Get actor email
         id: get-actor-email
         env:
@@ -445,7 +472,7 @@ jobs:
       - name: Notify
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         with:
-          webhook: ${{ secrets.SLACK_RELEASE_WEBHOOK }}
+          webhook: ${{ steps.secrets.outputs.slack-release-webhook }}
           webhook-type: webhook-trigger
           payload-templated: true
           payload: |

@@ -117,6 +117,9 @@ setup_kwok() {
 }
 
 echo "Provision cluster"
+# Delete leftover clusters so a stale serverlb cant hold ports 80/443.
+k3d cluster delete --all || true
+
 if [ "${USE_CALICO}" = true ]; then
     provision_calico_cluster
 else

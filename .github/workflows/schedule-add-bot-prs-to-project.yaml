@@ -30,11 +30,19 @@ jobs:
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 #v3
         with:
           secrets: |-
-            project-access-classic:sap-se-cx-kyma-goat/PROJECT_ACCESS_CLASSIC
+            board-bot-key:sap-se-cx-kyma-goat/GOAT_BOARD_BOT_PRIVATE_KEY
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc #v3.4.0
+        id: app-token
+        with:
+          app-id: ${{ vars.GOAT_BOARD_BOT_APP_ID }}
+          private-key: ${{ steps.secrets.outputs.board-bot-key }}
+          owner: kyma-project
+
       - name: Get project data
         id: project_data
         env:
-          GH_TOKEN: ${{ steps.secrets.outputs.project-access-classic }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ORGANIZATION: kyma-project
           PROJECT_NUMBER: ${{vars.PROJECT_ID}}
         run: |
@@ -82,7 +90,7 @@ jobs:
 
       - name: Get existing project items
         env:
-          GH_TOKEN: ${{ steps.secrets.outputs.project-access-classic }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           # Get all items currently in the project (simplified - no pagination for first iteration)
           gh api graphql -f query='
@@ -109,7 +117,7 @@ jobs:
 
       - name: Find open bot PRs
         env:
-          GH_TOKEN: ${{ steps.secrets.outputs.project-access-classic }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
         run: |
           # Get dependabot PRs
@@ -152,7 +160,7 @@ jobs:
       - name: Add PRs to project
         id: add_prs
         env:
-          GH_TOKEN: ${{ steps.secrets.outputs.project-access-classic }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           # Read existing PR IDs
           if [ -f existing_pr_ids.txt ]; then

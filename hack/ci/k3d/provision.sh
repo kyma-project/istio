@@ -46,6 +46,26 @@ verified_manifest() {
     echo "${expected}  ${out}" | shasum -a 256 --check --quiet
 }
 
+# Retry cluster create to ride out a transient "bind host port ... already in
+# use" on a fresh runner. k3d rolls a failed create back, so retries start clean.
+create_cluster_with_retries() {
+    local attempt
+    for attempt in 1 2 3; do
+        if "$@"; then
+            return 0
+        fi
+        echo "k3d cluster create failed (attempt ${attempt}/3)."
+        if [ "${attempt}" -lt 3 ]; then
+            echo "Processes holding ports 80/443:"
+            ss -tlnp 'sport = :80 or sport = :443' || true
+            k3d cluster delete k3s-default || true   # clear any partial rollback before retry
+            sleep 10
+        fi
+    done
+    echo "Error: k3d cluster create failed after 3 attempts." >&2
+    return 1
+}
+
 # Function to provision cluster with Calico
 provision_calico_cluster() {
     if [ "${AGENTS}" -gt 0 ]; then
@@ -55,7 +75,7 @@ provision_calico_cluster() {
 
     echo "Provisioning k3d cluster with Calico CNI..."
 
-    k3d cluster create \
+    create_cluster_with_retries k3d cluster create \
         --agents "${AGENTS}" \
         --servers "${SERVERS}" \
         --servers-memory "${SERVERS_MEMORY}g" \
@@ -84,7 +104,7 @@ provision_calico_cluster() {
 provision_regular_cluster() {
     echo "Provisioning k3d cluster (regular, without traefik)..."
 
-    k3d cluster create \
+    create_cluster_with_retries k3d cluster create \
         --agents "${AGENTS}" \
         --servers-memory "${SERVERS_MEMORY}g" \
         --port 80:80@loadbalancer \

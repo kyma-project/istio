@@ -1,22 +1,21 @@
 # Security Considerations
 
-The Istio module allows administrative behavior that are intentionally made possible, 
-but they carry cluster-wide impact. This document describes each scenario and how to use it safely.
+The Istio module supports administrative operations that, by design, carry cluster-wide impact. This document explains the risks of these operations and provides guidance on how to perform them safely.
 
 ## Feature Flags via the istio-features ConfigMap
 
-The `istio-features` ConfigMap in the `kyma-system` namespace drives low-level installation behavior through JSON feature flags in its `features` key. For more information, see [Alpha Istio Features](./00-45-istio-features-configmap.md).
+The `istio-features` ConfigMap in the `kyma-system` namespace drives low-level installation behavior through JSON feature flags in its `features` key. For more information, see [Beta Istio Features](./00-45-istio-features-configmap.md).
 
 ### Risk
 
-These flags change cluster-wide data-plane and control-plane behavior. Anyone with write access to the ConfigMap in `kyma-system` can alter mesh-wide networking and resource behavior without touching the Istio CR itself.
+These flags change cluster-wide data-plane and control-plane behavior. Anyone with write access to the ConfigMap in `kyma-system` can alter mesh-wide networking and resource behavior without editing the Istio CR itself.
 
 ### How to Avoid Misuse
 
 - Restrict write access to the `kyma-system` namespace, and specifically to the `istio-features` ConfigMap, to trusted operators only.
-- Treat changes to these flags as a destructive operation; they affect the whole mesh.
+- Treat changes to these flags as a destructive operation that affect the whole mesh.
 
-## RBAC Roles and the edit Aggregation
+## RBAC Roles and the Edit Aggregation
 
 The Istio module ships aggregated ClusterRoles:
 
@@ -35,11 +34,11 @@ Because `kyma-istio-edit` aggregates into `edit`, a broad `edit` grant silently 
 
 - Audit who holds the aggregated `edit` and `admin` cluster roles; assume each of them can administer and uninstall the Istio module.
 - Where general editors should not administer the mesh, avoid cluster-wide `edit` bindings and grant scoped roles instead.
-- Reserve `kyma-istio-edit` for trusted mesh operators and prefer `kyma-istio-view` for everyone who only needs visibility.
+- Reserve `kyma-istio-edit` for trusted mesh operators and prefer `kyma-istio-view` for everyone who only need read access.
 
 ## Deleting the Istio CR Triggers Uninstallation
 
-Applying the Istio CR triggers installation of Istio; deleting it triggers uninstallation of Istio. For more information, see [Istio Custom Resource](./04-00-istio-custom-resource.md).
+Applying the Istio CR triggers installation of Istio and deleting it triggers uninstallation of Istio. For more information, see [Istio Custom Resource](./04-00-istio-custom-resource.md).
 
 ### Risk
 

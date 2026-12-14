@@ -11,6 +11,8 @@
 #   overlay) plus the standalone restarter controller (restarter/config/e2e overlay).
 #   Requires RESTARTER_IMG to be set.
 # - RESTARTER_IMG - restarter image deployed when DEPLOY_RESTARTER=true.
+# - KYMA_FIPS_MODE_ENABLED - when "true", patches KYMA_FIPS_MODE_ENABLED and SKR_IMG_PULL_SECRET
+#   onto the manager deployment so it selects FIPS images. Requires REGISTRY_SECRET_NAME to be set.
 
 set -eo pipefail
 script_dir="$(dirname "$(readlink -f "$0")")"
@@ -58,6 +60,16 @@ if [ "${DEPLOY_RESTARTER}" = "true" ]; then
 else
   start_group "Deploying module, image: ${IMG}"
   make deploy
+  end_group
+fi
+
+if [ "${KYMA_FIPS_MODE_ENABLED}" = "true" ]; then
+  start_group "Configuring FIPS mode on manager deployment"
+  require_vars REGISTRY_SECRET_NAME
+  kubectl set env -n kyma-system deployment/istio-controller-manager \
+    KYMA_FIPS_MODE_ENABLED=true \
+    SKR_IMG_PULL_SECRET="${REGISTRY_SECRET_NAME}"
+  kubectl rollout status -n kyma-system deployment/istio-controller-manager --timeout=120s
   end_group
 fi
 

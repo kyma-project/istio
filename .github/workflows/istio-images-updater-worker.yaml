@@ -9,6 +9,7 @@ name: Istio Images Updater Worker
 # dispatched by hand to test a single branch.
 
 permissions:
+  id-token: write
   contents: write
   pull-requests: write
 
@@ -30,11 +31,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_GH_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_GH_SERVICE_ACCOUNT }}
+      - id: secrets
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 #v3
+        with:
+          secrets: |-
+            fips-registry-sa:sap-se-cx-kyma-goat/FIPS_REGISTRY_SA
       - name: Update external and FIPS images
         id: update
         shell: bash
         env:
-          REGCERT_JSON: ${{ secrets.FIPS_REGISTRY_SA }}
+          REGCERT_JSON: ${{ steps.secrets.outputs.fips-registry-sa }}
         run: |
           set -euo pipefail
           bash ./hack/ci/update-istio-images.sh

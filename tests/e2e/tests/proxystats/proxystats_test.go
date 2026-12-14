@@ -192,10 +192,9 @@ func TestProxyStatsMatcher(t *testing.T) {
 		requestCount := int(numReplicas) * int(outlierDetectionConsecutive5xx)
 		triggerIngressStatusCodes(t, ingressAddr, requestCount)
 
-		// then - each ingress pod tracks ejection independently; retry until the LB hits an ejected one.
-		httpClient := httphelper.NewHTTPClient(t, httphelper.WithHost(ingressHost))
-		proxystatsassert.AssertIngressEventuallyReturns503(t, httpClient, ingressAddr)
-
+		// then - assert per-pod ejection metrics scraped from each gateway pod. An L4 LB may never route
+		// a client request to the pod that ejected the upstream, so polling the shared address for
+		// a 503 is unreliable here. Client-facing 503 behavior is covered by the single-replica subtest.
 		logIngressEjections(t, r, httpbinInfo.Host)
 
 		proxystatsassert.AssertAllIngressGatewayPodsHaveEjectionMetric(t, r, httpbinInfo.Host)

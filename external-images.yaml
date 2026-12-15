@@ -5,4 +5,3 @@ images:
   - source: "istio/ztunnel:1.31.5-distroless"
   - source: "kennethreitz/httpbin:latest"
     amd64Only: true
-

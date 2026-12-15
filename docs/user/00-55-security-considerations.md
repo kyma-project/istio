@@ -4,7 +4,7 @@ The Istio module supports administrative operations that, by design, carry clust
 
 ## Feature Flags via the istio-features ConfigMap
 
-The `istio-features` ConfigMap in the `kyma-system` namespace drives low-level installation behavior through JSON feature flags in its `features` key. For more information, see [Beta Istio Features](./00-45-istio-features-configmap.md).
+The `istio-features` ConfigMap in the `kyma-system` namespace drives low-level installation behavior through JSON feature flags in its `features` key. For more information, see [Beta Istio Features](./beta-features/README.md).
 
 ### Risk
 

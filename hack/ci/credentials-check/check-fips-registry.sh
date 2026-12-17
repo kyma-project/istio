@@ -23,14 +23,54 @@ if [ -z "${CLIENT_EMAIL}" ]; then
 fi
 end_group
 
+start_group "Generate JWT and obtain access token"
+PRIVATE_KEY=$(echo "${FIPS_REGISTRY_SA}" | jq -r '.private_key')
+IAT=$(date +%s)
+EXP=$((IAT + 3600))
+
+HEADER=$(printf '{"alg":"RS256","typ":"JWT"}' | base64 | tr -d '=' | tr '+/' '-_' | tr -d '\n')
+PAYLOAD=$(printf '{"iss":"%s","scope":"https://www.googleapis.com/auth/cloud-platform","aud":"https://oauth2.googleapis.com/token","iat":%d,"exp":%d}' \
+  "${CLIENT_EMAIL}" "${IAT}" "${EXP}" | base64 | tr -d '=' | tr '+/' '-_' | tr -d '\n')
+
+SIGNING_INPUT="${HEADER}.${PAYLOAD}"
+PRIVATE_KEY_FILE=$(mktemp)
+echo "${PRIVATE_KEY}" > "${PRIVATE_KEY_FILE}"
+SIGNATURE=$(printf '%s' "${SIGNING_INPUT}" | openssl dgst -sha256 -sign "${PRIVATE_KEY_FILE}" | base64 | tr -d '=' | tr '+/' '-_' | tr -d '\n')
+rm -f "${PRIVATE_KEY_FILE}"
+
+JWT="${SIGNING_INPUT}.${SIGNATURE}"
+
+TOKEN_RESPONSE=$(curl --silent --write-out "\n%{http_code}" \
+  --request POST \
+  --header "Content-Type: application/x-www-form-urlencoded" \
+  --data "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer" \
+  --data-urlencode "assertion=${JWT}" \
+  "https://oauth2.googleapis.com/token")
+TOKEN_HTTP_STATUS=$(echo "${TOKEN_RESPONSE}" | tail -n1)
+TOKEN_BODY=$(echo "${TOKEN_RESPONSE}" | sed '$d')
+
+echo "OAuth2 HTTP status: ${TOKEN_HTTP_STATUS}"
+if [ "${TOKEN_HTTP_STATUS}" -ne 200 ]; then
+  >&2 echo "FAIL: OAuth2 token exchange failed with HTTP ${TOKEN_HTTP_STATUS} — service account may be invalid or expired"
+  >&2 echo "Response: ${TOKEN_BODY}"
+  exit 1
+fi
+
+ACCESS_TOKEN=$(echo "${TOKEN_BODY}" | jq -r '.access_token // empty')
+if [ -z "${ACCESS_TOKEN}" ]; then
+  >&2 echo "FAIL: OAuth2 response did not contain an access token"
+  >&2 echo "Response: ${TOKEN_BODY}"
+  exit 1
+fi
+end_group
+
 start_group "Authenticate against FIPS registry"
-TOKEN=$(printf '_json_key:%s' "${FIPS_REGISTRY_SA}" | base64 | tr -d '\n')
-HTTP_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" --location \
-  --header "Authorization: Basic ${TOKEN}" \
-  "https://europe-docker.pkg.dev/v2/kyma-project/restricted-prod/token?service=europe-docker.pkg.dev")
+HTTP_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+  --header "Authorization: Bearer ${ACCESS_TOKEN}" \
+  "https://europe-docker.pkg.dev/v2/kyma-project/restricted-prod/sap.com/istio-pilot-fips/tags/list")
 echo "HTTP status: ${HTTP_STATUS}"
 if [ "${HTTP_STATUS}" -ne 200 ]; then
-  >&2 echo "FAIL: registry authentication returned HTTP ${HTTP_STATUS} — service account may be expired or lack access"
+  >&2 echo "FAIL: registry returned HTTP ${HTTP_STATUS} — service account may lack access to the FIPS registry"
   exit 1
 fi
 end_group

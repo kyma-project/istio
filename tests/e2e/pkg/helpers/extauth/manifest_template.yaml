@@ -46,7 +46,7 @@ spec:
         app: {{ .Name }}
     spec:
       containers:
-        - image: gcr.io/istio-testing/ext-authz:latest
+        - image: docker.io/istio/ext-authz:latest
           imagePullPolicy: IfNotPresent
           name: {{ .Name }}
           ports:

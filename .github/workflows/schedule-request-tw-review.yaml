@@ -1,24 +1,22 @@
-name: Request Technical Writer Review
+name: Schedule Request Technical Writer Review
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    branches:
-      - main
-      - 'release-**'
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
 
 permissions:
   id-token: write
-  pull-requests: write
-
-concurrency:
-  group: tw-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  contents: read
+  pull-requests: read
 
 jobs:
   request-tw-review:
     name: Request TW review if release note present
     runs-on: ubuntu-latest
+    environment:
+      name: projects
+      deployment: false
     steps:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 #v3
         with:
@@ -38,16 +36,9 @@ jobs:
           private-key: ${{ steps.secrets.outputs.board-bot-key }}
           owner: kyma-project
 
-      - name: Check release note block and request review
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Request TW review for PRs with release notes
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          block=$(echo "${PR_BODY}" | awk '/^```release-notes-/{found=1; next} found && /^```/{found=0; next} found{print}' | sed '/^[[:space:]]*$/d')
-          if [ -n "${block}" ]; then
-            echo "Release note block found, requesting Technical Writers review"
-            gh pr edit "${PR_NUMBER}" --add-reviewer kyma-project/technical-writers --repo "${{ github.repository }}"
-          else
-            echo "No release note block, skipping TW review request"
-          fi
+        run: hack/ci/request-tw-review.sh "${{ github.repository }}"

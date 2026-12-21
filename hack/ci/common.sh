@@ -82,8 +82,8 @@ require_files() {
 
 # start_group <title> / end_group
 # Emits GitHub Actions log group markers when running in GitHub Actions.
-start_group() { [ "${GITHUB_ACTIONS}" = "true" ] && echo "::group::$1" || echo "$1"; }
-end_group()   { [ "${GITHUB_ACTIONS}" = "true" ] && echo "::endgroup::" || true; }
+start_group() { [ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::group::$1" || echo "$1"; }
+end_group()   { [ "${GITHUB_ACTIONS:-}" = "true" ] && echo "::endgroup::" || true; }
 
 # log <message>
 # Prints a message with the current log indent level (managed by increase/decrease_log_indent).

@@ -1,3 +1,4 @@
+<!-- loio: db46fab66ac7498192e12742d45e9f1c -->
 # Istio Version
 To track the changes introduced in open-source Istio, learn which version of the Istio module installs which version of Istio.
 

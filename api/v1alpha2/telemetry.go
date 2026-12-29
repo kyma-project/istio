@@ -15,3 +15,5 @@ type Metrics struct {
 	// +kubebuilder:validation:Optional
 	PrometheusMerge bool `json:"prometheusMerge,omitempty"`
 }
+
+// gha-cache-test: commit A (remove after test)

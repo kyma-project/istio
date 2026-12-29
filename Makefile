@@ -187,10 +187,14 @@ gotestsum:
 .PHONY: setup-envtest
 setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
 	@echo "Setting up envtest binaries for Kubernetes version $(ENVTEST_K8S_VERSION)..."
-	@$(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path || { \
-		echo "Error: Failed to set up envtest binaries for version $(ENVTEST_K8S_VERSION)."; \
-		exit 1; \
-	}
+	@# The envtest index is a remote service that can answer 503, so retry before giving up.
+	@for attempt in 1 2 3 4 5; do \
+		$(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path && exit 0; \
+		echo "Attempt $$attempt/5 to set up envtest binaries failed, retrying in 5s..."; \
+		sleep 5; \
+	done; \
+	echo "Error: Failed to set up envtest binaries for version $(ENVTEST_K8S_VERSION) after 5 attempts."; \
+	exit 1
 
 .PHONY: envtest
 envtest: $(ENVTEST) ## Download setup-envtest locally if necessary.

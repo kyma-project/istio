@@ -37,7 +37,7 @@ runs:
         tags: ${{ inputs.operator-image-name }}
         build-args: |
           VERSION=${{ inputs.operator-version }}
-        cache-from: type=gha,scope=istio-manager
+        cache-from: type=gha,scope=istio-manager,ignore-error=true
         cache-to: type=gha,scope=istio-manager,mode=max
     - name: Build and Load
       if: ${{ inputs.push-image == 'false' }}
@@ -50,7 +50,7 @@ runs:
         tags: ${{ inputs.operator-image-name }}
         build-args: |
           VERSION=${{ inputs.operator-version }}
-        cache-from: type=gha,scope=istio-manager
+        cache-from: type=gha,scope=istio-manager,ignore-error=true
         cache-to: type=gha,scope=istio-manager,mode=max
         outputs: type=docker,dest=/tmp/manager-image.tar
     - name: Upload artifact
@@ -71,7 +71,7 @@ runs:
         build-args: |
           VERSION=${{ inputs.operator-version }}
           GO_BUILD_TAGS=experimental
-        cache-from: type=gha,scope=istio-manager-experimental
+        cache-from: type=gha,scope=istio-manager-experimental,ignore-error=true
         cache-to: type=gha,scope=istio-manager-experimental,mode=max
         outputs: type=docker,dest=/tmp/manager-image-experimental.tar
     - name: Upload experimental artifact

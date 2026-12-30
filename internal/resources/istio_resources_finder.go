@@ -112,13 +112,19 @@ func (i *IstioResourcesFinder) FindUserCreatedIstioResources() ([]Resource, erro
 	}
 	return userResources, nil
 }
+
+// matchesFully matches the whole value, not just a substring, so lookalikes such as "team-istio-system" are not treated as controlled.
+func matchesFully(pattern, value string) (bool, error) {
+	return regexp.MatchString("^(?:"+pattern+")$", value)
+}
+
 func contains(s []ResourceMeta, e ResourceMeta) (bool, error) {
 	for _, r := range s {
-		matchName, err := regexp.MatchString(r.Name, e.Name)
+		matchName, err := matchesFully(r.Name, e.Name)
 		if err != nil {
 			return false, err
 		}
-		matchNamespace, err := regexp.MatchString(r.Namespace, e.Namespace)
+		matchNamespace, err := matchesFully(r.Namespace, e.Namespace)
 		if err != nil {
 			return false, err
 		}

@@ -8,6 +8,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	networkingv1alpha3 "istio.io/client-go/pkg/apis/networking/v1alpha3"
+	securityv1 "istio.io/client-go/pkg/apis/security/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -122,7 +123,65 @@ var _ = DescribeTable("contains", func(a []ResourceMeta, b Resource, should bool
 		Resource{ResourceMeta: ResourceMeta{
 			Name:      "test",
 			Namespace: "test",
+		}}, false),
+	Entry("should return true if the name and namespace match the pattern exactly", []ResourceMeta{{Name: "default", Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "default",
+			Namespace: "istio-system",
+		}}, true),
+	Entry("should return true if the name matches a regex pattern exactly", []ResourceMeta{{Name: `stats-filter-\d\.\d\d`, Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "stats-filter-1.25",
+			Namespace: "istio-system",
+		}}, true),
+	Entry("should return false if the namespace only contains the pattern", []ResourceMeta{{Name: "default", Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "default",
+			Namespace: "team-istio-system",
+		}}, false),
+	Entry("should return false if the name only contains the pattern", []ResourceMeta{{Name: "default", Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "my-default-policy",
+			Namespace: "istio-system",
+		}}, false),
+	Entry("should return false if both name and namespace only contain the pattern", []ResourceMeta{{Name: "default", Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "my-default-policy",
+			Namespace: "team-istio-system",
+		}}, false),
+	Entry("should return false if the name only contains a regex pattern", []ResourceMeta{{Name: `stats-filter-\d\.\d\d`, Namespace: "istio-system"}},
+		Resource{ResourceMeta: ResourceMeta{
+			Name:      "my-stats-filter-1.25-custom",
+			Namespace: "istio-system",
 		}}, false))
+
+var _ = DescribeTable("FindUserCreatedIstioResources with the embedded controlled resources list",
+	func(ctx context.Context, namespace, name string, wantBlocking bool) {
+		scheme := runtime.NewScheme()
+		Expect(securityv1.AddToScheme(scheme)).To(Succeed())
+
+		k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&securityv1.PeerAuthentication{
+			ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+		}).Build()
+
+		finder, err := NewIstioResourcesFinder(ctx, k8sClient, logr.Discard())
+		Expect(err).ToNot(HaveOccurred())
+
+		got, err := finder.FindUserCreatedIstioResources()
+		Expect(err).ToNot(HaveOccurred())
+
+		if wantBlocking {
+			Expect(got).To(HaveLen(1))
+			Expect(got[0].ResourceMeta).To(Equal(ResourceMeta{Namespace: namespace, Name: name}))
+		} else {
+			Expect(got).To(BeEmpty())
+		}
+	},
+	Entry("should not block for the PeerAuthentication owned by the module", context.Background(), "istio-system", "default", false),
+	Entry("should block for a PeerAuthentication with the controlled name in a user namespace", context.Background(), "team-a", "default", true),
+	Entry("should block for a PeerAuthentication with the controlled name in a namespace that only contains istio-system", context.Background(), "team-istio-system", "default", true),
+	Entry("should block for a PeerAuthentication in istio-system with a name that only contains the controlled name", context.Background(), "istio-system", "my-default-policy", true),
+	Entry("should block for a PeerAuthentication with lookalike name and namespace", context.Background(), "team-istio-system", "my-default-policy", true))
 
 func Test_contains(t *testing.T) {
 	type args struct {

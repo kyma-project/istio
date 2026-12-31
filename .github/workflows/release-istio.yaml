@@ -362,6 +362,7 @@ jobs:
 
   create-draft-release:
     name: Create draft release
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     needs:
       - check-prerequisites

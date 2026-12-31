@@ -17,7 +17,7 @@ import (
 
 const (
 	dockerServer   = "europe-docker.pkg.dev"
-	dockerUsername = "_json_key"
+	dockerUsername = "oauth2accesstoken"
 )
 
 // EnsureFIPSRegistrySecret creates a docker-registry secret in the given namespace
@@ -38,9 +38,9 @@ func EnsureFIPSRegistrySecret(t *testing.T, namespace string) {
 		t.Fatal("REGISTRY_SECRET_NAME or SKR_IMG_PULL_SECRET environment variable is required when KYMA_FIPS_MODE_ENABLED is true")
 	}
 
-	registrySA := os.Getenv("FIPS_REGISTRY_SA")
-	if registrySA == "" {
-		t.Fatal("FIPS_REGISTRY_SA environment variable is required when KYMA_FIPS_MODE_ENABLED is true")
+	registryToken := os.Getenv("FIPS_REGISTRY_TOKEN")
+	if registryToken == "" {
+		t.Fatal("FIPS_REGISTRY_TOKEN environment variable is required when KYMA_FIPS_MODE_ENABLED is true (obtain via: gcloud auth print-access-token)")
 	}
 
 	r, err := client.ResourcesClient(t)
@@ -77,7 +77,7 @@ func EnsureFIPSRegistrySecret(t *testing.T, namespace string) {
 		},
 		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
-			corev1.DockerConfigJsonKey: buildDockerConfigJSON(dockerServer, dockerUsername, registrySA),
+			corev1.DockerConfigJsonKey: buildDockerConfigJSON(dockerServer, dockerUsername, registryToken),
 		},
 	}
 

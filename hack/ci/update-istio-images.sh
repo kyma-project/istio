@@ -15,19 +15,11 @@ ensure_tools() {
   done
 }
 
-registry_auth_token() {
-  [ -n "${REGCERT_JSON:-}" ] || return 1
-  echo "${REGCERT_JSON}" | jq -e '.client_email' >/dev/null 2>&1 || {
-    echo "Warning: no client_email in REGCERT_JSON" >&2; return 1; }
-  printf '_json_key:%s' "${REGCERT_JSON}" | base64 | tr -d '\n'
-}
-
 registry_tags() {
-  local registry="${1%%/*}" path="${1#*/}" opts=(-sSL -w '%{http_code}') token resp code url
+  local registry="${1%%/*}" path="${1#*/}" opts=(-sSL -w '%{http_code}') resp code url
   url="https://${registry}/v2/${path}/tags/list"
-  if [ -n "${REGCERT_JSON:-}" ]; then
-    token="$(registry_auth_token 2>/dev/null)" || true
-    [ -n "${token}" ] && opts+=(-H "Authorization: Basic ${token}")
+  if [ -n "${FIPS_REGISTRY_TOKEN:-}" ]; then
+    opts+=(-H "Authorization: Bearer ${FIPS_REGISTRY_TOKEN}")
   fi
   resp="$(curl "${opts[@]}" "${url}" 2>/dev/null)" || true
   code="${resp: -3}"
@@ -143,7 +135,6 @@ main() {
   adjust_patch_map_with_fips
   update_external_images
   update_fips_images
-  unset REGCERT_JSON
 }
 
 main

@@ -37,7 +37,10 @@ jobs:
       - name: Get FIPS registry token
         id: fips-token
         shell: bash
-        run: echo "token=$(gcloud auth print-access-token)" >> "$GITHUB_OUTPUT"
+        run: |
+          token="$(gcloud auth print-access-token)"
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
       - name: Update external and FIPS images
         id: update
         shell: bash

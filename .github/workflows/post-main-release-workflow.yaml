@@ -217,7 +217,10 @@ jobs:
       - name: Get FIPS registry token
         id: fips-token
         shell: bash
-        run: echo "token=$(gcloud auth print-access-token)" >> "$GITHUB_OUTPUT"
+        run: |
+          token="$(gcloud auth print-access-token)"
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/e2e-test-k3d
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

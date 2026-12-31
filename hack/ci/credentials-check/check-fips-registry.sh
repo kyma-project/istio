@@ -1,36 +1,28 @@
 #!/usr/bin/env bash
 
-# Verifies FIPS_REGISTRY_SA by authenticating against the FIPS image registry
-# (europe-docker.pkg.dev/kyma-project/restricted-prod) using the service account JSON.
+# Verifies access to the FIPS image registry (europe-docker.pkg.dev/kyma-project/restricted-prod)
+# using a bearer token passed via FIPS_REGISTRY_TOKEN.
+#
+# In CI: the token is obtained automatically after google-github-actions/auth completes the
+# OIDC exchange with GCP, then captured via: gcloud auth print-access-token
+#
+# Locally:
+#   export FIPS_REGISTRY_TOKEN=$(gcloud auth print-access-token)
 
 set -eo pipefail
 script_dir="$(dirname "$(readlink -f "$0")")"
 # shellcheck source=../common.sh
 source "${script_dir}/../common.sh"
 
-require_vars FIPS_REGISTRY_SA
-
-start_group "Validate service account JSON"
-if ! echo "${FIPS_REGISTRY_SA}" | jq empty 2>/dev/null; then
-  >&2 echo "FAIL: FIPS_REGISTRY_SA is not valid JSON"
-  exit 1
-fi
-
-CLIENT_EMAIL=$(echo "${FIPS_REGISTRY_SA}" | jq -r '.client_email // empty')
-if [ -z "${CLIENT_EMAIL}" ]; then
-  >&2 echo "FAIL: FIPS_REGISTRY_SA has no client_email field"
-  exit 1
-fi
-end_group
+require_vars FIPS_REGISTRY_TOKEN
 
 start_group "Authenticate against FIPS registry"
-TOKEN=$(printf '_json_key:%s' "${FIPS_REGISTRY_SA}" | base64 | tr -d '\n')
-HTTP_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" --location \
-  --header "Authorization: Basic ${TOKEN}" \
-  "https://europe-docker.pkg.dev/v2/kyma-project/restricted-prod/token?service=europe-docker.pkg.dev")
+HTTP_STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+  --header "Authorization: Bearer ${FIPS_REGISTRY_TOKEN}" \
+  "https://europe-docker.pkg.dev/v2/kyma-project/restricted-prod/sap.com/istio-pilot-fips/tags/list")
 echo "HTTP status: ${HTTP_STATUS}"
 if [ "${HTTP_STATUS}" -ne 200 ]; then
-  >&2 echo "FAIL: registry authentication returned HTTP ${HTTP_STATUS} — service account may be expired or lack access"
+  >&2 echo "FAIL: registry returned HTTP ${HTTP_STATUS} — token may be expired or lack access to the FIPS registry"
   exit 1
 fi
 end_group

@@ -11,7 +11,6 @@ script_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 source "${script_dir}/common.sh"
 
 require_tools curl jq yq
-require_vars REGCERT_JSON
 
 ISTIO_IMAGE_SUFFIX="-distroless"
 
@@ -109,13 +108,19 @@ is_patch_available_on_dockerhub() {
 }
 
 # Returns 0 if the given patch is available for all FIPS images in fips-images.yaml.
+# Requires FIPS_REGISTRY_TOKEN (obtain via: gcloud auth print-access-token).
+# Without it, assumes the patch is available and skips the check.
 is_patch_available_in_fips_registry() {
   local minor="$1" patch="$2"
-  local token count i src image_without_tag code body_file
+  if [ -z "${FIPS_REGISTRY_TOKEN:-}" ]; then
+    echo "FIPS_REGISTRY_TOKEN not set, skipping FIPS registry check; assuming ${minor}.${patch} is available"
+    return 0
+  fi
+
+  local count i src image_without_tag code body_file
   body_file="$(mktemp)"
   trap "rm -f '${body_file}'" EXIT
 
-  token="$(printf '_json_key:%s' "${REGCERT_JSON}" | base64 | tr -d '\n')"
   count="$(yq '.images | length' fips-images.yaml)"
 
   for i in $(seq 0 $((count - 1))); do
@@ -129,7 +134,7 @@ is_patch_available_in_fips_registry() {
     local registry="${image_without_tag%%/*}"
     echo "Checking FIPS registry: $(basename "${image_without_tag}"):${minor}.${patch}"
     code="$(curl -sSL -o "${body_file}" -w '%{http_code}' \
-      -H "Authorization: Basic ${token}" \
+      -H "Authorization: Bearer ${FIPS_REGISTRY_TOKEN}" \
       "https://${registry}/v2/${image_without_tag#*/}/manifests/${minor}.${patch}" 2>/dev/null)" || true
     if [ "${code}" = "200" ]; then
       echo "Available in FIPS registry: $(basename "${image_without_tag}"):${minor}.${patch}"

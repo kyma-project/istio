@@ -34,6 +34,16 @@ start_group "Deploying module, image: ${IMG}"
 make deploy
 end_group
 
+if [ "${KYMA_FIPS_MODE_ENABLED}" = "true" ]; then
+  start_group "Configuring FIPS mode on manager deployment"
+  require_vars REGISTRY_SECRET_NAME
+  kubectl set env -n kyma-system deployment/istio-controller-manager \
+    KYMA_FIPS_MODE_ENABLED=true \
+    SKR_IMG_PULL_SECRET="${REGISTRY_SECRET_NAME}"
+  kubectl rollout status -n kyma-system deployment/istio-controller-manager --timeout=120s
+  end_group
+fi
+
 start_group "Executing tests: ${make_target}"
 make "${make_target}"
 end_group

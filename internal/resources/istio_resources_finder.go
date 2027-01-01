@@ -112,13 +112,15 @@ func (i *IstioResourcesFinder) FindUserCreatedIstioResources() ([]Resource, erro
 	}
 	return userResources, nil
 }
+
 func contains(s []ResourceMeta, e ResourceMeta) (bool, error) {
 	for _, r := range s {
-		matchName, err := regexp.MatchString(r.Name, e.Name)
+		// The patterns are anchored so lookalikes such as "team-istio-system" are not treated as controlled.
+		matchName, err := regexp.MatchString("^(?:"+r.Name+")$", e.Name)
 		if err != nil {
 			return false, err
 		}
-		matchNamespace, err := regexp.MatchString(r.Namespace, e.Namespace)
+		matchNamespace, err := regexp.MatchString("^(?:"+r.Namespace+")$", e.Namespace)
 		if err != nil {
 			return false, err
 		}
